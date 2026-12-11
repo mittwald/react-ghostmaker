@@ -307,6 +307,17 @@ function BlogTitle() {
 }
 ```
 
+The result is memoized and recomputed when the resolved value or the transform
+function changes. Values that `fn` uses from outside belong in `deps`, like
+with `useMemo()`:
+
+```tsx
+const value = projectGhost
+  .getDetailed()
+  .transform((project) => project[field], [field])
+  .use();
+```
+
 ### Render Method
 
 Use the `render` method for inline rendering:
@@ -894,7 +905,8 @@ Creates a ghost proxy from any object or class instance.
 - **`.useGhost(options?)`** - Returns `{ value, invalidate }` with full query
   control
 - **`.render(transform?)`** - Renders the value directly as a React element
-- **`.transform(fn, deps?)`** - Transforms the resolved value
+- **`.transform(fn, deps?)`** - Transforms the resolved value; values `fn`
+  uses from outside belong in `deps`
 - **`.invalidate(queryClient)`** - Invalidate this specific ghost's cached data
 - **`await ghost`** - Directly await the ghost to get the resolved value
 

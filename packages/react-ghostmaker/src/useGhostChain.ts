@@ -34,6 +34,7 @@ interface ChainCall {
 }
 
 interface TransformMemo {
+  key: QueryKey;
   dependencies: unknown[];
   value: unknown;
 }
@@ -110,7 +111,7 @@ const walkGhostChain = (
     const { propName, args } = item;
 
     if (propName === transformFnProp) {
-      value = transform(value, item, transformMemos, index);
+      value = transform(value, item, queryKey, transformMemos, index);
       continue;
     }
 
@@ -168,6 +169,7 @@ const getCachedQueryResult = (
 const transform = (
   target: unknown,
   item: GhostChainItem,
+  prevQueryKey: QueryKey,
   transformMemos: TransformMemos,
   index: number,
 ) => {
@@ -179,19 +181,31 @@ const transform = (
   const transformDependencies = args[1] ?? [];
   assert.array(transformDependencies);
 
+  // The memo belongs to a chain index, and a component may receive a ghost
+  // with another chain on the next render. Like the query keys, the key
+  // identifies the transform function by its source, so an inline function
+  // re-created on every render still hits the memo.
+  const key = queries.chainItem(prevQueryKey, {
+    propName: item.propName,
+    args: [transformFn],
+  });
   const dependencies = [target, ...transformDependencies];
   const memo = transformMemos.get(index);
 
-  if (memo && areDependenciesEqual(memo.dependencies, dependencies)) {
+  if (
+    memo &&
+    areDependenciesEqual(memo.key, key) &&
+    areDependenciesEqual(memo.dependencies, dependencies)
+  ) {
     return memo.value;
   }
 
   const value = transformFn(target);
-  transformMemos.set(index, { dependencies, value });
+  transformMemos.set(index, { key, dependencies, value });
   return value;
 };
 
-const areDependenciesEqual = (a: unknown[], b: unknown[]) =>
+const areDependenciesEqual = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length &&
   a.every((dependency, i) => Object.is(dependency, b[i]));
 
