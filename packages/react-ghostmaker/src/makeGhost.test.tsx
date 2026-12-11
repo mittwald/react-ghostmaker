@@ -318,6 +318,40 @@ describe("Hooks", () => {
     expect(transform).toHaveBeenCalledTimes(2);
   });
 
+  test("re-runs transform when a ghost with another transform is passed", async () => {
+    const user = { first: "Ada", last: "Lovelace" };
+    let field: "first" | "last" = "first";
+    let calls = 0;
+
+    const { result, rerender } = await renderHookWithSuspense(() =>
+      field === "first"
+        ? makeGhost(user)
+            .transform((u) => {
+              calls++;
+              return u.first;
+            })
+            .use()
+        : makeGhost(user)
+            .transform((u) => {
+              calls++;
+              return u.last;
+            })
+            .use(),
+    );
+    expect(result.current).toBe("Ada");
+    expect(calls).toBe(1);
+
+    // a new inline function with the same source keeps the memoized value
+    rerender();
+    expect(result.current).toBe("Ada");
+    expect(calls).toBe(1);
+
+    field = "last";
+    rerender();
+    expect(result.current).toBe("Lovelace");
+    expect(calls).toBe(2);
+  });
+
   test("throws errors to the next error boundary", async () => {
     const consoleError = vitest
       .spyOn(console, "error")
